@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Obat extends Model
+{
+    protected $table = 'obat';
+
+    protected $fillable = [
+        'nama_obat',
+        'kategori',
+        'jumlah_stok',
+        'satuan',
+        'tanggal_kadaluarsa',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'jumlah_stok' => 'integer',
+            'tanggal_kadaluarsa' => 'date',
+        ];
+    }
+
+    /**
+     * Relasi 1:N — Satu obat dapat diberikan berkali-kali pada kunjungan.
+     */
+    public function kunjungan(): HasMany
+    {
+        return $this->hasMany(Kunjungan::class, 'obat_id');
+    }
+}
