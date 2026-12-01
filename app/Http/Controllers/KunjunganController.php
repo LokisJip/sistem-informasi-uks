@@ -5,20 +5,76 @@ namespace App\Http\Controllers;
 use App\Models\Kunjungan;
 use App\Models\Obat;
 use App\Models\Siswa;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class KunjunganController extends Controller
 {
     public function index()
     {
-        $kunjunganList = Kunjungan::with(['siswa', 'obat'])
-            ->latest('tanggal_kunjungan')
-            ->latest('id')
-            ->paginate(10);
+        $kunjunganList = $this->orderedKunjunganQuery()->paginate(10);
 
         return view('kunjungan.index', compact('kunjunganList'));
+    }
+
+    public function exportPdf()
+    {
+        $kunjunganList = $this->orderedKunjunganQuery()->get();
+
+        return Pdf::loadView('kunjungan.export-pdf', compact('kunjunganList'))
+            ->setPaper('a4', 'landscape')
+            ->download('laporan-kunjungan.pdf');
+    }
+
+    public function exportExcel()
+    {
+        $kunjunganList = $this->orderedKunjunganQuery()->get();
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Data Kunjungan');
+        $sheet->fromArray([
+            'No',
+            'Tanggal Kunjungan',
+            'Nama Siswa',
+            'Kelas',
+            'Keluhan',
+            'Obat Diberikan',
+            'Jumlah Obat',
+        ], null, 'A1');
+        $sheet->getStyle('A1:G1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:G1')->getFill()
+            ->setFillType(Fill::FILL_SOLID)
+            ->getStartColor()->setRGB('D9EAF7');
+
+        foreach ($kunjunganList as $index => $kunjungan) {
+            $row = $index + 2;
+            $sheet->setCellValue('A'.$row, $index + 1);
+            $sheet->setCellValueExplicit('B'.$row, $kunjungan->tanggal_kunjungan->format('d/m/Y'), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('C'.$row, $kunjungan->siswa->nama, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('D'.$row, $kunjungan->siswa->kelas, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('E'.$row, $kunjungan->keluhan, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('F'.$row, $kunjungan->obat->nama_obat, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('G'.$row, $kunjungan->jumlah_obat.' '.$kunjungan->obat->satuan, DataType::TYPE_STRING);
+        }
+
+        foreach (range('A', 'G') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(
+            static fn () => $writer->save('php://output'),
+            'laporan-kunjungan.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 
     public function create()
@@ -145,5 +201,12 @@ class KunjunganController extends Controller
             'jumlah_obat.integer' => 'Jumlah obat harus berupa angka bulat.',
             'jumlah_obat.min' => 'Jumlah obat minimal 1.',
         ]);
+    }
+
+    private function orderedKunjunganQuery(): Builder
+    {
+        return Kunjungan::with(['siswa', 'obat'])
+            ->latest('tanggal_kunjungan')
+            ->latest('id');
     }
 }

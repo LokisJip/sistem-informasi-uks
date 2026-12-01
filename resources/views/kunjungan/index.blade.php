@@ -9,9 +9,17 @@
             <h5 class="mb-0 fw-bold">Data Kunjungan Siswa & Pemberian Obat</h5>
             <small class="text-muted">Riwayat siswa yang berkunjung ke UKS beserta keluhan dan obat yang diberikan</small>
         </div>
-        <a href="{{ route('kunjungan.create') }}" class="btn btn-uks btn-sm">
-            <i class="bi bi-plus-lg me-1"></i> Tambah Kunjungan
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('kunjungan.export.pdf') }}" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-filetype-pdf me-1"></i> Export PDF
+            </a>
+            <a href="{{ route('kunjungan.export.excel') }}" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </a>
+            <a href="{{ route('kunjungan.create') }}" class="btn btn-uks btn-sm">
+                <i class="bi bi-plus-lg me-1"></i> Tambah Kunjungan
+            </a>
+        </div>
     </div>
 
     <div class="card-body p-0">

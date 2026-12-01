@@ -7,6 +7,7 @@ use App\Models\Obat;
 use App\Models\Siswa;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class UksCrudTest extends TestCase
@@ -184,5 +185,52 @@ class UksCrudTest extends TestCase
         $this->delete("/kunjungan/{$kunjungan->id}")->assertRedirect('/kunjungan');
         $this->assertDatabaseMissing('kunjungan', ['id' => $kunjungan->id]);
         $this->assertEquals(10, $obat->fresh()->jumlah_stok);
+    }
+
+    public function test_kunjungan_can_be_exported_to_pdf_and_excel_without_pagination(): void
+    {
+        $siswa = Siswa::create([
+            'nama' => 'Raka Pratama',
+            'kelas' => 'X PPLG 2',
+            'jurusan' => 'PPLG',
+            'jenis_kelamin' => 'L',
+        ]);
+        $obat = Obat::create([
+            'nama_obat' => 'Paracetamol',
+            'kategori' => 'Obat Demam',
+            'jumlah_stok' => 100,
+            'satuan' => 'tablet',
+            'tanggal_kadaluarsa' => '2027-12-31',
+        ]);
+
+        for ($index = 1; $index <= 11; $index++) {
+            Kunjungan::create([
+                'siswa_id' => $siswa->id,
+                'obat_id' => $obat->id,
+                'tanggal_kunjungan' => '2026-12-01',
+                'keluhan' => "Keluhan {$index}",
+                'jumlah_obat' => 1,
+            ]);
+        }
+
+        $this->get(route('kunjungan.export.pdf'))
+            ->assertOk()
+            ->assertDownload('laporan-kunjungan.pdf')
+            ->assertSee('%PDF-', false);
+
+        $excelResponse = $this->get(route('kunjungan.export.excel'))
+            ->assertOk()
+            ->assertDownload('laporan-kunjungan.xlsx');
+        $temporaryFile = tmpfile();
+        fwrite($temporaryFile, $excelResponse->streamedContent());
+        $temporaryPath = stream_get_meta_data($temporaryFile)['uri'];
+        $exportedSpreadsheet = IOFactory::load($temporaryPath);
+
+        $this->assertSame(12, $exportedSpreadsheet->getActiveSheet()->getHighestRow());
+        $this->assertSame('Keluhan 11', $exportedSpreadsheet->getActiveSheet()->getCell('E2')->getValue());
+        $this->assertSame('Keluhan 1', $exportedSpreadsheet->getActiveSheet()->getCell('E12')->getValue());
+
+        $exportedSpreadsheet->disconnectWorksheets();
+        fclose($temporaryFile);
     }
 }
